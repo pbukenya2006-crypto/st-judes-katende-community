@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community Chat | St Jude's Katende</title>
+<style>
+body{margin:0;background:#f1f3f6;font-family:Arial,sans-serif;color:#222}
+header{background:#142b4a;color:white;text-align:center;padding:20px}
+main{max-width:750px;margin:20px auto;padding:15px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+nav a{background:#142b4a;color:white;padding:10px;border-radius:6px;text-decoration:none}
+#messages{background:white;padding:15px;border-radius:10px;min-height:300px;max-height:55vh;overflow-y:auto}
+.message{padding:12px;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+.message strong{color:#142b4a}
+.time{color:#777;font-size:12px;margin-top:5px}
+form{display:flex;gap:8px;margin-top:12px}
+textarea{flex:1;min-width:0;padding:12px;border:1px solid #ccc;border-radius:7px;resize:vertical}
+button{background:#142b4a;color:white;border:0;padding:12px 18px;border-radius:7px}
+#status{margin:12px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>ST JUDE'S KATENDE COMMUNITY</h1>
+<p>Community Chat</p>
+</header>
+<main>
+<nav>
+<a href="index.html">Home</a>
+<a href="members.html">Members</a>
+<a href="profile.html">My Profile</a>
+</nav>
+<h2>Community Conversation</h2>
+<p id="status">Checking your account...</p>
+<div id="messages"></div>
+<form id="chatForm">
+<textarea id="messageInput" maxlength="2000" required placeholder="Write a message..."></textarea>
+<button type="submit">Send</button>
+</form>
+<button id="refresh" style="margin-top:12px">Refresh Messages</button>
+<button id="logout" style="margin-top:12px">Sign Out</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+const db = window.supabaseClient;
+const statusBox = document.getElementById("status");
+const messagesBox = document.getElementById("messages");
+const form = document.getElementById("chatForm");
+const input = document.getElementById("messageInput");
+let currentUser = null;
+
+async function loadMessages() {
+  const {data: rows, error} = await db
+    .from("messages")
+    .select("id,user_id,content,created_at")
+    .order("created_at", {ascending:false})
+    .limit(100);
+
+  if(error) {
+    statusBox.textContent = "Could not load messages: " + error.message;
+    return;
+  }
+
+  const ids = [...new Set((rows || []).map(m => m.user_id))];
+  let names = {};
+
+  if(ids.length) {
+    const {data: profiles, error: profileError} = await db
+      .from("profiles")
+      .select("id,full_name")
+      .in("id", ids);
+
+    if(!profileError) {
+      (profiles || []).forEach(p => names[p.id] = p.full_name);
+    }
+  }
+
+  messagesBox.replaceChildren();
+
+  if(!rows || !rows.length) {
+    messagesBox.textContent = "No messages yet. Start the conversation!";
+    return;
+  }
+
+  rows.reverse().forEach(m => {
+    const card = document.createElement("div");
+    card.className = "message";
+
+    const author = document.createElement("strong");
+    author.textContent = names[m.user_id] || "Community Member";
+
+    const content = document.createElement("p");
+    content.textContent = m.content;
+
+    const time = document.createElement("div");
+    time.className = "time";
+    time.textContent = new Date(m.created_at).toLocaleString();
+
+    card.append(author, content, time);
+    messagesBox.appendChild(card);
+  });
+
+  messagesBox.scrollTop = messagesBox.scrollHeight;
+  statusBox.textContent = "Showing the latest " + rows.length + " messages.";
+}
+
+async function startChat() {
+  const {data, error} = await db.auth.getUser();
+
+  if(error || !data.user) {
+    statusBox.innerHTML = 'Please <a href="register.html">sign in</a> to use the community chat.';
+    form.style.display = "none";
+    document.getElementById("logout").style.display = "none";
+    return;
+  }
+
+  currentUser = data.user;
+  statusBox.textContent = "Signed in as " + currentUser.email;
+  await loadMessages();
+  setInterval(loadMessages, 10000);
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if(!currentUser) return;
+
+  const content = input.value.trim();
+  if(!content) return;
+
+  const sendButton = form.querySelector("button");
+  sendButton.disabled = true;
+
+  const {error} = await db.from("messages").insert({
+    user_id: currentUser.id,
+    content: content
+  });
+
+  sendButton.disabled = false;
+
+  if(error) {
+    statusBox.textContent = "Message not sent: " + error.message;
+  } else {
+    input.value = "";
+    statusBox.textContent = "Message sent!";
+    await loadMessages();
+  }
+});
+
+document.getElementById("refresh").addEventListener("click", loadMessages);
+
+document.getElementById("logout").addEventListener("click", async () => {
+  await db.auth.signOut();
+  window.location.href = "register.html";
+});
+
+startChat();
+</script>
+</body>
+</html>
