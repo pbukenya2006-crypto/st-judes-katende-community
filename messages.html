@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Messages | St Jude's Katende</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #101820;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+header {
+  background: #087f5b;
+  padding: 20px;
+  text-align: center;
+}
+main {
+  max-width: 750px;
+  margin: 20px auto;
+  padding: 15px;
+}
+.panel {
+  background: #1d2935;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+select, input, button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 15px;
+}
+button {
+  background: #087f5b;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+#messages {
+  height: 350px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.message {
+  background: #344454;
+  padding: 12px;
+  border-radius: 10px;
+  max-width: 85%;
+  overflow-wrap: anywhere;
+}
+.mine {
+  background: #087f5b;
+  align-self: flex-end;
+}
+.time {
+  font-size: 11px;
+  color: #ddd;
+  margin-top: 7px;
+}
+a { color: #69d9b1; }
+#status { color: #ffd166; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>ST JUDE'S KATENDE COMMUNITY</h2>
+  <p>Private Messages</p>
+</header>
+
+<main>
+
+  <section class="panel">
+    <h3>Choose a member</h3>
+    <select id="memberSelect">
+      <option value="">Loading members...</option>
+    </select>
+    <p id="status">Checking your account...</p>
+  </section>
+
+  <section class="panel">
+    <h3 id="conversationTitle">Your conversation</h3>
+    <div id="messages">
+      <p>Select a member to start chatting.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <form id="messageForm">
+      <input
+        id="messageInput"
+        type="text"
+        placeholder="Write your message..."
+        maxlength="2000"
+        required
+      >
+      <button id="sendButton" type="submit">SEND MESSAGE</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <a href="members.html">Members Directory</a> |
+    <a href="chat.html">Community Chat</a> |
+    <a href="index.html">Home</a>
+    <button id="logout">LOG OUT</button>
+  </section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/supabase-config.js"></script>
+
+<script>
+const db = window.supabaseClient;
+
+const statusBox = document.getElementById("status");
+const memberSelect = document.getElementById("memberSelect");
+const messagesBox = document.getElementById("messages");
+const messageForm = document.getElementById("messageForm");
+const messageInput = document.getElementById("messageInput");
+const sendButton = document.getElementById("sendButton");
+
+let currentUser = null;
+let selectedMember = null;
+let refreshTimer = null;
+
+async function loadMembers() {
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, full_name, member_type")
+    .neq("id", currentUser.id)
+    .order("full_name");
+
+  if (error) throw error;
+
+  memberSelect.innerHTML =
+    '<option value="">Select a member...</option>';
+
+  data.forEach(member => {
+    const option = document.createElement("option");
+    option.value = member.id;
+    option.textContent =
+      member.full_name + " (" + member.member_type + ")";
+    memberSelect.appendChild(option);
+  });
+
+  statusBox.textContent =
+    data.length ? "Choose someone to start a private conversation."
+                : "No other member profiles found.";
+}
+
+function displayMessages(rows) {
+  messagesBox.innerHTML = "";
+
+  if (!rows.length) {
+    messagesBox.textContent = "No messages yet. Say hello!";
+    return;
+  }
+
+  rows.forEach(message => {
+    const card = document.createElement("div");
+    card.className = "message" +
+      (message.sender_id === currentUser.id ? " mine" : "");
+
+    const content = document.createElement("div");
+    content.textContent = message.content;
+
+    const time = document.createElement("div");
+    time.className = "time";
+    time.textContent =
+      new Date(message.created_at).toLocaleString();
+
+    card.append(content, time);
+    messagesBox.appendChild(card);
+  });
+
+  messagesBox.scrollTop = messagesBox.scrollHeight;
+}
+
+async function loadMessages() {
+  if (!selectedMember) return;
+
+  const { data, error } = await db
+    .from("private_messages")
+    .select("id, sender_id, receiver_id, content, created_at")
+    .or(
+      "and(sender_id.eq." + currentUser.id +
+      ",receiver_id.eq." + selectedMember.id +
+      "),and(sender_id.eq." + selectedMember.id +
+      ",receiver_id.eq." + currentUser.id + ")"
+    )
+    .order("created_at", { ascending: true })
+    .limit(100);
+
+  if (error) {
+    statusBox.textContent = "Could not load messages: " + error.message;
+    return;
+  }
+
+  displayMessages(data || []);
+}
+
+memberSelect.addEventListener("change", async () => {
+  const id = memberSelect.value;
+
+  if (!id) {
+    selectedMember = null;
+    messagesBox.textContent = "Select a member to start chatting.";
+    document.getElementById("conversationTitle").textContent =
+      "Your conversation";
+    return;
+  }
+
+  selectedMember = {
+    id,
+    name: memberSelect.options[memberSelect.selectedIndex].text
+  };
+
+  document.getElementById("conversationTitle").textContent =
+    "Chat with " + selectedMember.name;
+
+  await loadMessages();
+});
+
+messageForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!selectedMember) {
+    statusBox.textContent = "Please select a member first.";
+    return;
+  }
+
+  const content = messageInput.value.trim();
+  if (!content) return;
+
+  sendButton.disabled = true;
+  statusBox.textContent = "Sending message...";
+
+  const { error } = await db
+    .from("private_messages")
+    .insert({
+      sender_id: currentUser.id,
+      receiver_id: selectedMember.id,
+      content: content
+    });
+
+  sendButton.disabled = false;
+
+  if (error) {
+    statusBox.textContent = "Message failed: " + error.message;
+    return;
+  }
+
+  messageInput.value = "";
+  statusBox.textContent = "Message sent successfully!";
+  await loadMessages();
+});
+
+document.getElementById("logout").addEventListener("click", async () => {
+  await db.auth.signOut();
+  window.location.href = "register.html";
+});
+
+async function startMessaging() {
+  try {
+    const { data, error } = await db.auth.getUser();
+
+    if (error || !data.user) {
+      statusBox.innerHTML =
+        'Please <a href="register.html">sign in</a> first.';
+      memberSelect.disabled = true;
+      messageInput.disabled = true;
+      sendButton.disabled = true;
+      return;
+    }
+
+    currentUser = data.user;
+
+    await loadMembers();
+
+    refreshTimer = setInterval(() => {
+      if (selectedMember) loadMessages();
+    }, 8000);
+
+  } catch (error) {
+    statusBox.textContent = "Error: " + error.message;
+  }
+}
+
+startMessaging();
+</script>
+
+</body>
+</html>
