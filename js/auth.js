@@ -34,12 +34,13 @@ document.getElementById("registerForm").addEventListener("submit", async (e) => 
     const { data, error } = await window.supabaseClient.auth.signUp({
       email,
       password,
-      options: {
-        data: {
-          full_name: fullName,
-          member_type: memberType
-        }
-      }
+options: {
+  emailRedirectTo: "https://pbukenya2006-crypto.github.io/st-judes-katende-community/register.html",
+  data: {
+    full_name: fullName,
+    member_type: memberType
+  }
+}
     });
 
     if (error) throw error;
