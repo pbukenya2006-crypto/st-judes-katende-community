@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Members Directory | St Jude's Katende</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+body{margin:0;background:#f4f5f8;color:#222;font-family:Arial,sans-serif}
+header{background:#142b4a;color:white;text-align:center;padding:30px 15px}
+header h1{margin:0 0 10px}
+main{max-width:900px;margin:25px auto;padding:15px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+a,.btn{background:#142b4a;color:white;padding:11px 16px;border-radius:6px;text-decoration:none;border:0;cursor:pointer}
+#status{text-align:center;padding:20px}
+#members{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:15px}
+.member{background:white;padding:20px;border-radius:10px;box-shadow:0 2px 8px #0001}
+.member h3{margin:0 0 10px;color:#142b4a}
+.member p{margin:7px 0;overflow-wrap:anywhere}
+.small{color:#666;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>ST JUDE'S KATENDE COMMUNITY</h1>
+<p>Our Members Directory</p>
+</header>
+<main>
+<div class="top">
+<h2>Community Members</h2>
+<a href="index.html">Back to Home</a>
+</div>
+<div id="status">Checking your sign-in...</div>
+<div id="members"></div>
+<button class="btn" id="logout" style="display:none;margin-top:20px">Sign Out</button>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+const statusBox = document.getElementById("status");
+const membersBox = document.getElementById("members");
+const logoutButton = document.getElementById("logout");
+
+function safe(value) {
+  const el = document.createElement("span");
+  el.textContent = value || "";
+  return el.innerHTML;
+}
+
+async function loadMembers() {
+  const { data: sessionData, error: sessionError } =
+    await window.supabaseClient.auth.getSession();
+
+  if (sessionError || !sessionData.session) {
+    statusBox.innerHTML =
+      'Please sign in to view the directory. <a href="register.html">Go to Login</a>';
+    return;
+  }
+
+  logoutButton.style.display = "inline-block";
+  statusBox.textContent = "Loading members...";
+
+  const { data, error } = await window.supabaseClient
+    .from("profiles")
+    .select("full_name, member_type, bio")
+    .order("full_name", { ascending: true });
+
+  if (error) {
+    statusBox.textContent = "Could not load members: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    statusBox.textContent = "No member profiles are available yet.";
+    return;
+  }
+
+  statusBox.textContent = data.length + " community member(s)";
+  membersBox.innerHTML = data.map(member => `
+    <article class="member">
+      <h3>${safe(member.full_name || "Community Member")}</h3>
+      <p><strong>Status:</strong> ${safe(
+        member.member_type === "current_student"
+          ? "Current Student"
+          : member.member_type === "former_student"
+          ? "Former Student"
+          : "Member"
+      )}</p>
+      <p>${safe(member.bio || "No biography added yet.")}</p>
+    </article>
+  `).join("");
+}
+
+logoutButton.addEventListener("click", async () => {
+  const { error } = await window.supabaseClient.auth.signOut();
+  if (error) {
+    statusBox.textContent = error.message;
+  } else {
+    window.location.href = "register.html";
+  }
+});
+
+loadMembers();
+</script>
+</body>
+</html>
