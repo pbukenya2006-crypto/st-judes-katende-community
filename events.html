@@ -1,21 +1,189 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>School Events | ST JUDE'S KATENDE COMMUNITY</title>
-<link rel="stylesheet" href="css/style.css">
+<title>Community Events | ST JUDE'S KATENDE</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101010;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+header, main {
+  max-width: 650px;
+  margin: auto;
+}
+header {
+  text-align: center;
+  color: #e50914;
+}
+section, .event-card {
+  background: #222;
+  padding: 18px;
+  border-radius: 10px;
+  margin: 18px 0;
+}
+input, textarea, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: none;
+}
+button {
+  background: #e50914;
+  color: white;
+  font-weight: bold;
+}
+a { color: #ff5555; }
+.event-card h3 { color: #ff5555; }
+.muted { color: #bbb; }
+</style>
 </head>
 <body>
+
 <header>
 <h1>ST JUDE'S KATENDE COMMUNITY</h1>
 <p>School Events and Reunions</p>
 </header>
+
 <main>
-<h2>Community Events</h2>
-<p>Stay connected with school reunions, meetings and community celebrations.</p>
-<p>Upcoming events will be announced here.</p>
-<a href="index.html">Back to Home</a>
+<section>
+<h2>Post a Community Event</h2>
+<p id="status">Checking your account...</p>
+
+<form id="eventForm" hidden>
+<input id="title" type="text" placeholder="Event title" required>
+<textarea id="description" placeholder="Describe the event"></textarea>
+<input id="eventDate" type="datetime-local" required>
+<input id="location" type="text" placeholder="Event location">
+<button type="submit">POST EVENT</button>
+</form>
+</section>
+
+<section>
+<h2>Upcoming Community Events</h2>
+<div id="eventList">Loading events...</div>
+</section>
+
+<p><a href="index.html">← Back to Home</a></p>
+<p><a href="members.html">Members Directory</a></p>
 </main>
+
+<script>
+const client = window.supabaseClient;
+const statusText = document.getElementById("status");
+const eventForm = document.getElementById("eventForm");
+const eventList = document.getElementById("eventList");
+
+async function loadEvents() {
+  eventList.textContent = "Loading events...";
+
+  const { data, error } = await client
+    .from("events")
+    .select("id, title, description, event_date, location")
+    .order("event_date", { ascending: true });
+
+  if (error) {
+    eventList.textContent = "Could not load events: " + error.message;
+    return;
+  }
+
+  eventList.replaceChildren();
+
+  if (!data || data.length === 0) {
+    eventList.textContent = "No events have been posted yet.";
+    return;
+  }
+
+  data.forEach(event => {
+    const card = document.createElement("article");
+    card.className = "event-card";
+
+    const title = document.createElement("h3");
+    title.textContent = event.title;
+
+    const description = document.createElement("p");
+    description.textContent = event.description || "No description provided.";
+
+    const date = document.createElement("p");
+    date.className = "muted";
+    date.textContent = "Date: " + new Date(event.event_date).toLocaleString();
+
+    const location = document.createElement("p");
+    location.textContent = "Location: " + (event.location || "Not specified");
+
+    card.append(title, description, date, location);
+    eventList.appendChild(card);
+  });
+}
+
+async function startPage() {
+  if (!client) {
+    statusText.textContent = "Supabase configuration could not load.";
+    return;
+  }
+
+  const { data, error } = await client.auth.getUser();
+
+  if (error || !data.user) {
+    statusText.textContent = "Please register or log in to post events.";
+    await loadEvents();
+    return;
+  }
+
+  statusText.textContent = "Logged in. You can post a community event.";
+  eventForm.hidden = false;
+  await loadEvents();
+}
+
+eventForm.addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const { data, error: authError } = await client.auth.getUser();
+
+  if (authError || !data.user) {
+    statusText.textContent = "Please log in again.";
+    return;
+  }
+
+  const button = eventForm.querySelector("button");
+  button.disabled = true;
+  button.textContent = "POSTING...";
+
+  const eventDate = new Date(
+    document.getElementById("eventDate").value
+  );
+
+  const { error } = await client.from("events").insert({
+    title: document.getElementById("title").value.trim(),
+    description: document.getElementById("description").value.trim(),
+    event_date: eventDate.toISOString(),
+    location: document.getElementById("location").value.trim(),
+    created_by: data.user.id
+  });
+
+  button.disabled = false;
+  button.textContent = "POST EVENT";
+
+  if (error) {
+    statusText.textContent = "Could not post event: " + error.message;
+    return;
+  }
+
+  statusText.textContent = "Event posted successfully!";
+  eventForm.reset();
+  await loadEvents();
+});
+
+startPage();
+</script>
 </body>
 </html>
