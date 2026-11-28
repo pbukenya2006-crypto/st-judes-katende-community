@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Community Announcements</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+body{background:#101010;color:white;font-family:Arial,sans-serif;margin:0;padding:20px}
+header{text-align:center;color:#e50914}
+.container{max-width:750px;margin:auto}
+.panel,.announcement{background:#222;padding:18px;border-radius:10px;margin:15px 0}
+input,textarea{width:100%;padding:12px;margin:8px 0;box-sizing:border-box;border-radius:6px;border:0}
+button{background:#e50914;color:white;padding:12px 18px;border:0;border-radius:6px;font-weight:bold}
+.announcement h3{color:#e50914}
+small{color:#aaa}
+#status{color:#ffb347}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>ST JUDE'S KATENDE COMMUNITY</h1>
+<h2>COMMUNITY ANNOUNCEMENTS</h2>
+<p>News, notices and important updates</p>
+</header>
+
+<section class="panel" id="adminPanel" hidden>
+<h2>Publish an Announcement</h2>
+<form id="announcementForm">
+<input id="title" placeholder="Announcement title" required>
+<textarea id="content" placeholder="Write your announcement..." rows="5" required></textarea>
+<button type="submit">PUBLISH ANNOUNCEMENT</button>
+</form>
+<p id="status"></p>
+</section>
+
+<h2>Latest Announcements</h2>
+<div id="announcementsList">Loading announcements...</div>
+<p><a href="index.html" style="color:#e50914">← Back to Home</a></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+const client = window.supabaseClient;
+const adminPanel = document.getElementById("adminPanel");
+const form = document.getElementById("announcementForm");
+const statusBox = document.getElementById("status");
+const list = document.getElementById("announcementsList");
+
+async function initialize() {
+  if (!client) {
+    list.textContent = "Supabase connection not found.";
+    return;
+  }
+
+  const {data:{user}, error} = await client.auth.getUser();
+
+  if (error || !user) {
+    list.textContent = "Please log in to read community announcements.";
+    return;
+  }
+
+  const {data:isAdmin, error:adminError} = await client.rpc("is_announcement_admin");
+
+  if (!adminError && isAdmin === true) {
+    adminPanel.hidden = false;
+  }
+
+  await loadAnnouncements();
+}
+
+async function loadAnnouncements() {
+  const {data, error} = await client
+    .from("announcements")
+    .select("*")
+    .order("created_at", {ascending:false});
+
+  if (error) {
+    list.textContent = "Could not load announcements: " + error.message;
+    return;
+  }
+
+  list.innerHTML = "";
+
+  if (!data || data.length === 0) {
+    list.textContent = "No announcements have been published yet.";
+    return;
+  }
+
+  data.forEach(item => {
+    const article = document.createElement("article");
+    article.className = "announcement";
+
+    const heading = document.createElement("h3");
+    heading.textContent = item.title;
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = item.content;
+
+    const date = document.createElement("small");
+    date.textContent = new Date(item.created_at).toLocaleString();
+
+    article.append(heading, paragraph, date);
+    list.appendChild(article);
+  });
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const {data:{user}} = await client.auth.getUser();
+  if (!user) {
+    statusBox.textContent = "Please log in first.";
+    return;
+  }
+
+  const title = document.getElementById("title").value.trim();
+  const content = document.getElementById("content").value.trim();
+
+  statusBox.textContent = "Publishing...";
+
+  const {error} = await client.from("announcements").insert({
+    title,
+    content,
+    created_by:user.id
+  });
+
+  if (error) {
+    statusBox.textContent = "Error: " + error.message;
+    return;
+  }
+
+  form.reset();
+  statusBox.textContent = "Announcement published successfully!";
+  await loadAnnouncements();
+});
+
+initialize();
+</script>
+</body>
+</html>
