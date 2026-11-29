@@ -18,6 +18,27 @@ a,.btn{background:#142b4a;color:white;padding:11px 16px;border-radius:6px;text-d
 .member h3{margin:0 0 10px;color:#142b4a}
 .member p{margin:7px 0;overflow-wrap:anywhere}
 .small{color:#666;font-size:13px}
+.avatar {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  margin: 0 auto 15px;
+  border: 3px solid #142b4a;
+}
+
+.avatar-placeholder {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: #e5eaf1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 45px;
+  margin: 0 auto 15px;
+}
 </style>
 </head>
 <body>
@@ -63,7 +84,7 @@ async function loadMembers() {
 
   const { data, error } = await window.supabaseClient
     .from("profiles")
-    .select("full_name, member_type, bio")
+.select("full_name, member_type, bio, avatar_url")
     .order("full_name", { ascending: true });
 
   if (error) {
@@ -77,8 +98,12 @@ async function loadMembers() {
   }
 
   statusBox.textContent = data.length + " community member(s)";
-  membersBox.innerHTML = data.map(member => `
+membersBox.innerHTML = data.map(member => `
     <article class="member">
+      ${member.avatar_url
+        ? `<img class="avatar" src="${safe(member.avatar_url)}" alt="Profile photo">`
+        : `<div class="avatar-placeholder">👤</div>`
+      }
       <h3>${safe(member.full_name || "Community Member")}</h3>
       <p><strong>Status:</strong> ${safe(
         member.member_type === "current_student"
