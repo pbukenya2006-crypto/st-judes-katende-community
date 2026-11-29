@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Control Panel | ST JUDE'S KATENDE</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #101010;
+      color: white;
+    }
+
+    header {
+      background: #b00020;
+      padding: 22px;
+      text-align: center;
+    }
+
+    main {
+      max-width: 700px;
+      margin: 25px auto;
+      padding: 15px;
+    }
+
+    .panel {
+      background: #222;
+      padding: 20px;
+      margin: 15px 0;
+      border-radius: 10px;
+    }
+
+    a {
+      color: #ff5252;
+    }
+
+    button {
+      background: #b00020;
+      color: white;
+      border: 0;
+      padding: 12px 18px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h2>🔐 ADMIN CONTROL PANEL</h2>
+  <p>ST JUDE'S KATENDE COMMUNITY</p>
+</header>
+
+<main>
+  <div id="status" class="panel">
+    Checking administrator permissions...
+  </div>
+
+  <div id="dashboard" style="display:none;">
+
+    <div class="panel">
+      <h3>Welcome, Administrator!</h3>
+      <p>You have access to community administration.</p>
+    </div>
+
+    <div class="panel">
+      <h3>👥 Member Management</h3>
+      <p>Member management tools will appear here.</p>
+    </div>
+
+    <div class="panel">
+      <h3>🛡️ Content Moderation</h3>
+      <p>Post and comment moderation tools will appear here.</p>
+    </div>
+
+    <div class="panel">
+      <h3>📢 Announcements</h3>
+      <a href="announcements.html">Open announcements</a>
+    </div>
+
+    <button onclick="window.location.href='index.html'">
+      Back to Home
+    </button>
+
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+
+<script>
+async function checkAdmin() {
+  const status = document.getElementById("status");
+  const dashboard = document.getElementById("dashboard");
+  const client = window.supabaseClient;
+
+  if (!client) {
+    status.textContent = "Unable to connect to Supabase.";
+    return;
+  }
+
+  const { data: sessionData, error: sessionError } =
+    await client.auth.getSession();
+
+  if (sessionError || !sessionData.session) {
+    status.textContent = "Please log in first to access this page.";
+    return;
+  }
+
+  const { data, error } = await client
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", sessionData.session.user.id)
+    .maybeSingle();
+
+  if (error || !data) {
+    status.textContent = "Access denied. Administrator permission required.";
+    return;
+  }
+
+  status.style.display = "none";
+  dashboard.style.display = "block";
+}
+
+checkAdmin();
+</script>
+
+</body>
+</html>
