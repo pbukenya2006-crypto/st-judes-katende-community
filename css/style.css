@@ -356,3 +356,223 @@ label {
     padding: 16px 8px;
   }
 }
+
+/* =================================
+   ST JUDE'S PROFESSIONAL NAVY DESIGN
+================================= */
+
+:root {
+  --navy: #102b50;
+  --navy-dark: #071b35;
+  --red: #c62828;
+  --white: #ffffff;
+  --light: #f1f4f8;
+  --text: #263449;
+}
+
+body {
+  background: var(--light);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+/* HERO */
+.hero {
+  background:
+    linear-gradient(rgba(7,27,53,.65), rgba(7,27,53,.82)),
+    url("../images/school.webp") center/cover no-repeat;
+  padding: 85px 20px;
+  min-height: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo {
+  border: 3px solid white;
+  background: white;
+  color: var(--navy);
+  width: 95px;
+  height: 95px;
+  border-radius: 50%;
+  box-shadow: 0 5px 20px #0005;
+}
+
+.hero h1 {
+  color: white;
+  font-size: clamp(24px, 5vw, 38px);
+  font-weight: 800;
+  margin-top: 12px;
+}
+
+.hero p {
+  color: white;
+  max-width: 600px;
+}
+
+/* BUTTONS */
+.join-btn {
+  background: var(--red);
+  color: white;
+  display: inline-block;
+  border: none;
+  padding: 13px 23px;
+  margin: 6px;
+  border-radius: 7px;
+  text-decoration: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.join-btn:hover {
+  background: #a51e1e;
+  transform: translateY(-2px);
+}
+
+/* NAVIGATION */
+nav {
+  background: var(--navy-dark);
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+  box-shadow: 0 3px 12px #0002;
+}
+
+nav a {
+  color: white;
+  font-size: 14px;
+  border-radius: 5px;
+  padding: 11px 15px;
+}
+
+nav a:hover {
+  background: var(--red);
+  color: white;
+}
+
+/* PAGE CONTENT */
+main {
+  max-width: 1150px;
+  padding: 35px 18px;
+}
+
+section {
+  border-radius: 12px;
+  padding: 30px;
+  margin-bottom: 25px;
+  box-shadow: 0 5px 20px #102b5010;
+}
+
+section h2 {
+  color: var(--navy);
+  border-left: 5px solid var(--red);
+}
+
+/* FEATURE CARDS */
+.feature-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.feature {
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 12px;
+  min-height: 180px;
+}
+
+.feature h3 {
+  color: var(--navy);
+}
+
+.feature:hover {
+  border-color: var(--red);
+}
+
+/* SCHOOL MEMORIES */
+.memory-card {
+  background: #e8eef7;
+  color: var(--navy);
+  border-radius: 12px;
+}
+
+/* FOOTER */
+footer {
+  background: var(--navy-dark);
+  color: white;
+  padding: 40px 20px;
+  border-top: 4px solid var(--red);
+}
+
+footer p:first-child {
+  color: white;
+  font-size: 18px;
+}
+
+/* MOBILE RESPONSIVENESS */
+@media (max-width: 650px) {
+  .hero {
+    min-height: 330px;
+    padding: 55px 15px;
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  section {
+    padding: 22px 15px;
+  }
+
+  nav {
+    justify-content: center;
+  }
+
+  nav a {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* SCHOOL LIFE PHOTO */
+
+.school-life {
+  text-align: center;
+}
+
+.school-photo {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  margin-top: 20px;
+}
+
+.school-photo img {
+  width: 100%;
+  max-height: 450px;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-caption {
+  color: #64748b;
+  margin-top: 12px;
+  font-style: italic;
+}
+
+/* OFFICIAL SCHOOL LOGO */
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  padding: 5px;
+}
