@@ -11,10 +11,11 @@ async function updateMemberButtons() {
 
   const { data } = await client.auth.getSession();
   showMemberButtons(data.session);
-
+updateUnreadBadge(data.session);
   client.auth.onAuthStateChange((_event, session) => {
     showMemberButtons(session);
-  });
+updateUnreadBadge(session); 
+ });
 }
 
 function showMemberButtons(session) {
@@ -50,3 +51,27 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 });
 
 updateMemberButtons();
+async function updateUnreadBadge(session) {
+  const badge = document.getElementById("unreadBadge");
+  if (!badge) return;
+
+  if (!session?.user) {
+    badge.textContent = "0";
+    badge.style.display = "none";
+    return;
+  }
+
+  const { count, error } = await window.supabaseClient
+    .from("social_notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("recipient_id", session.user.id)
+    .eq("is_read", false);
+
+  if (error) {
+    console.error("Unread notifications:", error.message);
+    return;
+  }
+
+  badge.textContent = count || 0;
+  badge.style.display = count > 0 ? "inline-block" : "none";
+}
