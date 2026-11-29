@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Community Notifications</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+body{background:#101010;color:white;font-family:Arial,sans-serif;margin:0;padding:20px}
+.container{max-width:750px;margin:auto}
+header{text-align:center;color:#e50914}
+.notification{background:#222;padding:18px;border-radius:10px;margin:15px 0;border-left:4px solid #e50914}
+.notification h3{color:#e50914;margin-top:0}
+small{color:#aaa}
+a{color:#e50914}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>ST JUDE'S KATENDE COMMUNITY</h1>
+<h2>COMMUNITY NOTIFICATIONS 🔔</h2>
+<p>Important news and updates from our community</p>
+</header>
+
+<div id="status">Loading notifications...</div>
+<div id="notificationList"></div>
+
+<p><a href="index.html">← Back to Home</a></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+const client = window.supabaseClient;
+const statusBox = document.getElementById("status");
+const list = document.getElementById("notificationList");
+
+async function loadNotifications(){
+  if(!client){
+    statusBox.textContent = "Supabase connection not found.";
+    return;
+  }
+
+  const {data:{user},error:authError} = await client.auth.getUser();
+
+  if(authError || !user){
+    statusBox.textContent = "Please log in to view community notifications.";
+    return;
+  }
+
+  const {data,error} = await client
+    .from("community_notifications")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    statusBox.textContent = "Could not load notifications: " + error.message;
+    return;
+  }
+
+  list.innerHTML = "";
+
+  if(!data || data.length === 0){
+    statusBox.textContent = "No notifications yet. Check again later!";
+    return;
+  }
+
+  statusBox.textContent = data.length + " community notification(s)";
+
+  data.forEach(item=>{
+    const article = document.createElement("article");
+    article.className = "notification";
+
+    const heading = document.createElement("h3");
+    heading.textContent = item.title;
+
+    const message = document.createElement("p");
+    message.textContent = item.message;
+
+    const date = document.createElement("small");
+    date.textContent = new Date(item.created_at).toLocaleString();
+
+    article.append(heading,message,date);
+    list.appendChild(article);
+  });
+}
+
+loadNotifications();
+</script>
+</body>
+</html>
