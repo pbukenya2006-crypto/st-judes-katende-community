@@ -48,6 +48,7 @@ const adminPanel = document.getElementById("adminPanel");
 const form = document.getElementById("announcementForm");
 const statusBox = document.getElementById("status");
 const list = document.getElementById("announcementsList");
+let isAnnouncementAdmin = false;
 
 async function initialize() {
   if (!client) {
@@ -65,6 +66,7 @@ async function initialize() {
   const {data:isAdmin, error:adminError} = await client.rpc("is_announcement_admin");
 
   if (!adminError && isAdmin === true) {
+    isAnnouncementAdmin = true;
     adminPanel.hidden = false;
   }
 
@@ -103,6 +105,48 @@ async function loadAnnouncements() {
     date.textContent = new Date(item.created_at).toLocaleString();
 
     article.append(heading, paragraph, date);
+
+    if (isAnnouncementAdmin) {
+      const editButton = document.createElement("button");
+      editButton.textContent = "EDIT";
+      editButton.style.marginRight = "10px";
+
+      editButton.onclick = async () => {
+        const newTitle = prompt("Edit title:", item.title);
+        if (newTitle === null) return;
+        const newContent = prompt("Edit message:", item.content);
+        if (newContent === null) return;
+        if (!newTitle.trim() || !newContent.trim()) {
+          alert("Both fields are required.");
+          return;
+        }
+
+        const {error} = await client.from("announcements")
+          .update({title:newTitle.trim(), content:newContent.trim()})
+          .eq("id", item.id);
+
+        if (error) return alert(error.message);
+        alert("Announcement updated!");
+        await loadAnnouncements();
+      };
+
+      const deleteButton = document.createElement("button");
+      deleteButton.textContent = "DELETE";
+      deleteButton.style.background = "#555";
+
+      deleteButton.onclick = async () => {
+        if (!confirm("Delete this announcement?")) return;
+        const {error} = await client.from("announcements")
+          .delete().eq("id", item.id);
+
+        if (error) return alert(error.message);
+        alert("Announcement deleted!");
+        await loadAnnouncements();
+      };
+
+      article.append(editButton, deleteButton);
+    }
+
     list.appendChild(article);
   });
 }
