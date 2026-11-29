@@ -211,36 +211,8 @@ footer p:first-child {
     padding: 18px 15px;
   }
 }
-/* LARGER COMMUNITY FEATURE CARDS */
 
-.features .feature {
-  min-height: 115px;
-  padding: 28px 22px;
-  font-size: 17px;
-  box-shadow: 0 4px 12px rgba(7, 27, 64, 0.08);
-}
-
-@media (max-width: 600px) {
-  .features .feature {
-    min-height: 100px;
-    padding: 25px 20px;
-    font-size: 16px;
-  }
-}
-/* BIGGER TEXT INSIDE FEATURE CARDS */
-
-.features .feature {
-  font-size: 20px !important;
-  font-weight: 800;
-  line-height: 1.5;
-}
-
-@media (max-width: 600px) {
-  .features .feature {
-    font-size: 19px !important;
-  }
-}
-/* GLOBAL TEXT SIZE IMPROVEMENT */
+/* GLOBAL TEXT SIZE ADJUSTMENT */
 
 body {
   font-size: 14px;
@@ -255,128 +227,29 @@ h2 {
 }
 
 h3 {
-  font-size: 18px;
-}
-
-p {
-  font-size: 14px;
-}
-
-a {
-  font-size: 14px;
-}
-input,
-textarea,
-select {
-  font-size: 18px;
-  padding: 12px;
-}
-
-.card h3 {
-  font-size: 23px;
-}
-
-.card p {
-  font-size: 18px;
-}
-
-label {
   font-size: 17px;
 }
-/* EXTRA LARGE TEXT FOR BETTER READABILITY */
-
-body {
-  font-size: 20px;
-  line-height: 1.8;
-}
-
-h1 {
-  font-size: 38px;
-}
-
-h2 {
-  font-size: 32px;
-}
-
-h3 {
-  font-size: 27px;
-}
 
 p {
-  font-size: 21px;
-  line-height: 1.8;
+  font-size: 14px;
 }
 
 a {
-  font-size: 20px;
+  font-size: 14px;
 }
 
 button {
-  font-size: 21px;
-  padding: 15px 22px;
+  font-size: 14px;
 }
 
 input,
 textarea,
-select {
-  font-size: 20px;
-  padding: 15px;
-}
-
+select,
 label {
-  font-size: 20px;
+  font-size: 14px;
 }
 
-.card h3 {
-  font-size: 27px;
-}
-
-.card p {
-  font-size: 20px;
-}
-
-/* VERY LARGE AND CLEAR WEBSITE TEXT */
-
-body {
-  font-size: 24px !important;
-  line-height: 1.8;
-}
-
-h1 {
-  font-size: 42px !important;
-}
-
-h2 {
-  font-size: 36px !important;
-}
-
-h3 {
-  font-size: 30px !important;
-}
-
-p, li, label {
-  font-size: 24px !important;
-  line-height: 1.7;
-}
-
-a {
-  font-size: 23px !important;
-}
-
-button {
-  font-size: 24px !important;
-  padding: 16px 22px;
-}
-
-input, textarea, select {
-  font-size: 23px !important;
-  padding: 15px;
-}
-
-.card h3 {
-  font-size: 30px !important;
-}
-
-.card p {
-  font-size: 23px !important;
+.card h3,
+.features .feature {
+  font-size: 15px;
 }
