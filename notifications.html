@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Community Notifications</title>
 <link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/supabase-config.js"></script>
 <style>
 body{background:#101010;color:white;font-family:Arial,sans-serif;margin:0;padding:20px}
 .container{max-width:750px;margin:auto}
@@ -13,6 +15,9 @@ header{text-align:center;color:#e50914}
 .notification h3{color:#e50914;margin-top:0}
 small{color:#aaa}
 a{color:#e50914}
+button{background:#e50914;color:white;border:0;padding:9px 14px;border-radius:6px;cursor:pointer}
+.unread{border-left-color:#00c853}
+.section-title{margin-top:30px;color:#e50914}
 </style>
 </head>
 <body>
@@ -24,17 +29,24 @@ a{color:#e50914}
 </header>
 
 <div id="status">Loading notifications...</div>
-<div id="notificationList"></div>
 
-<p><a href="index.html">← Back to Home</a></p>
+<h3 class="section-title">❤️ Likes and Comments</h3>
+<div id="socialList"></div>
+
+<h3 class="section-title">📢 Community Announcements</h3>
+<div id="announcementList"></div>
+
+<p>
+<a href="feed.html">← Community Feed</a> |
+<a href="index.html">Home</a>
+</p>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase-config.js"></script>
 <script>
 const client = window.supabaseClient;
 const statusBox = document.getElementById("status");
-const list = document.getElementById("notificationList");
+const socialList = document.getElementById("socialList");
+const announcementList = document.getElementById("announcementList");
 
 async function loadNotifications(){
   if(!client){
@@ -45,30 +57,106 @@ async function loadNotifications(){
   const {data:{user},error:authError} = await client.auth.getUser();
 
   if(authError || !user){
-    statusBox.textContent = "Please log in to view community notifications.";
+    statusBox.textContent = "Please log in to view notifications.";
     return;
   }
 
-  const {data,error} = await client
-    .from("community_notifications")
-    .select("*")
-    .order("created_at",{ascending:false});
+  const [socialResult, announcementResult] = await Promise.all([
+    client.from("social_notifications")
+      .select("*")
+      .eq("recipient_id",user.id)
+      .order("created_at",{ascending:false}),
 
-  if(error){
-    statusBox.textContent = "Could not load notifications: " + error.message;
+    client.from("community_notifications")
+      .select("*")
+      .order("created_at",{ascending:false})
+  ]);
+
+  if(socialResult.error){
+    statusBox.textContent = "Social notifications error: " + socialResult.error.message;
     return;
   }
 
-  list.innerHTML = "";
-
-  if(!data || data.length === 0){
-    statusBox.textContent = "No notifications yet. Check again later!";
+  if(announcementResult.error){
+    statusBox.textContent = "Announcement error: " + announcementResult.error.message;
     return;
   }
 
-  statusBox.textContent = data.length + " community notification(s)";
+  const social = socialResult.data || [];
+  const announcements = announcementResult.data || [];
 
-  data.forEach(item=>{
+  const senderIds = [...new Set(social.map(n=>n.sender_id))];
+  let profiles = [];
+
+  if(senderIds.length){
+    const result = await client.from("profiles")
+      .select("id,full_name,avatar_url")
+      .in("id",senderIds);
+
+    if(result.error){
+      statusBox.textContent = "Could not load member names: " + result.error.message;
+      return;
+    }
+    profiles = result.data || [];
+  }
+
+  socialList.innerHTML = "";
+  announcementList.innerHTML = "";
+
+  if(!social.length){
+    socialList.textContent = "No likes or comments yet.";
+  }
+
+  social.forEach(item=>{
+    const sender = profiles.find(p=>p.id===item.sender_id);
+    const article = document.createElement("article");
+    article.className = "notification" + (item.is_read ? "" : " unread");
+
+    const heading = document.createElement("h3");
+    heading.textContent = item.notification_type === "like"
+      ? "❤️ New Like"
+      : "💬 New Comment";
+
+    const message = document.createElement("p");
+    message.textContent = (sender?.full_name || "A member") + ": " + item.message;
+
+    const date = document.createElement("small");
+    date.textContent = new Date(item.created_at).toLocaleString();
+
+    article.append(heading,message,date);
+
+    if(!item.is_read){
+      const button = document.createElement("button");
+      button.textContent = "Mark as read";
+      button.style.marginLeft = "10px";
+
+      button.onclick = async ()=>{
+        button.disabled = true;
+        const result = await client.from("social_notifications")
+          .update({is_read:true})
+          .eq("id",item.id)
+          .eq("recipient_id",user.id);
+
+        if(result.error){
+          alert("Could not mark as read: " + result.error.message);
+          button.disabled = false;
+        }else{
+          article.classList.remove("unread");
+          button.remove();
+        }
+      };
+
+      article.appendChild(button);
+    }
+
+    socialList.appendChild(article);
+  });
+
+  if(!announcements.length){
+    announcementList.textContent = "No announcements yet.";
+  }
+
+  announcements.forEach(item=>{
     const article = document.createElement("article");
     article.className = "notification";
 
@@ -82,11 +170,27 @@ async function loadNotifications(){
     date.textContent = new Date(item.created_at).toLocaleString();
 
     article.append(heading,message,date);
-    list.appendChild(article);
+    announcementList.appendChild(article);
   });
+
+  statusBox.textContent =
+    social.length + " social notification(s) and " +
+    announcements.length + " announcement(s).";
 }
 
 loadNotifications();
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
