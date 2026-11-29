@@ -340,3 +340,49 @@ label {
 .card p {
   font-size: 20px;
 }
+
+/* VERY LARGE AND CLEAR WEBSITE TEXT */
+
+body {
+  font-size: 24px !important;
+  line-height: 1.8;
+}
+
+h1 {
+  font-size: 42px !important;
+}
+
+h2 {
+  font-size: 36px !important;
+}
+
+h3 {
+  font-size: 30px !important;
+}
+
+p, li, label {
+  font-size: 24px !important;
+  line-height: 1.7;
+}
+
+a {
+  font-size: 23px !important;
+}
+
+button {
+  font-size: 24px !important;
+  padding: 16px 22px;
+}
+
+input, textarea, select {
+  font-size: 23px !important;
+  padding: 15px;
+}
+
+.card h3 {
+  font-size: 30px !important;
+}
+
+.card p {
+  font-size: 23px !important;
+}
