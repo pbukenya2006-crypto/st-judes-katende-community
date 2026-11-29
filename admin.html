@@ -230,12 +230,40 @@ async function loadMembers() {
     box.textContent = "No registered members found.";
     return;
   }
+  box.onclick = async (event) => {
+    const button = event.target.closest("[data-delete-member]");
+    if (!button) return;
+
+    if (!confirm("Permanently delete this member account? This cannot be undone.")) return;
+
+    button.disabled = true;
+
+    const { error } = await window.supabaseClient.functions.invoke(
+      "delete-member",
+      {
+        body: { member_id: button.dataset.deleteMember }
+      }
+    );
+
+    if (error) {
+      alert("Deletion failed: " + error.message);
+      button.disabled = false;
+      return;
+    }
+
+    alert("Member account deleted successfully.");
+    await loadMembers();
+  };
 
   box.innerHTML = members.map(member => `
     <div class="panel">
       <strong>${escapeAdminText(member.full_name || "Unnamed member")}</strong>
       <p>Member type: ${escapeAdminText(member.member_type || "Member")}</p>
       <small>ID: ${escapeAdminText(member.id)}</small>
+      <br>
+      <button type="button" data-delete-member="${escapeAdminText(member.id)}">
+        Permanently Delete Member
+      </button>
     </div>
   `).join("");
 }
