@@ -70,11 +70,15 @@
       <p>Member management tools will appear here.</p>
     </div>
 
-    <div class="panel">
-      <h3>🛡️ Content Moderation</h3>
-      <p>Post and comment moderation tools will appear here.</p>
-    </div>
+<div class="panel">
+  <h3>🛡️ Content Moderation</h3>
 
+  <h4>Community Posts</h4>
+  <div id="adminPosts">Loading posts...</div>
+
+  <h4>Comments</h4>
+  <div id="adminComments">Loading comments...</div>
+</div>
     <div class="panel">
       <h3>📢 Announcements</h3>
       <a href="announcements.html">Open announcements</a>
@@ -122,8 +126,92 @@ async function checkAdmin() {
 
   status.style.display = "none";
   dashboard.style.display = "block";
+  loadModeration();
+}
+function escapeAdminText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
+async function loadModeration() {
+  const client = window.supabaseClient;
+  const postsBox = document.getElementById("adminPosts");
+  const commentsBox = document.getElementById("adminComments");
+
+  const { data: posts, error: postsError } = await client
+    .from("community_posts")
+    .select("id,user_id,content,created_at")
+    .order("created_at", { ascending: false });
+
+  if (postsError) {
+    postsBox.textContent = "Could not load posts: " + postsError.message;
+  } else {
+    postsBox.innerHTML = posts.length
+      ? posts.map(post => `
+        <div class="panel">
+          <p>${escapeAdminText(post.content)}</p>
+          <small>Member: ${escapeAdminText(post.user_id)}</small>
+          <br>
+          <button data-delete-post="${post.id}">Delete Post</button>
+        </div>
+      `).join("")
+      : "No posts found.";
+  }
+
+  const { data: comments, error: commentsError } = await client
+    .from("post_comments")
+    .select("id,user_id,content,created_at")
+    .order("created_at", { ascending: false });
+
+  if (commentsError) {
+    commentsBox.textContent = "Could not load comments: " + commentsError.message;
+  } else {
+    commentsBox.innerHTML = comments.length
+      ? comments.map(comment => `
+        <div class="panel">
+          <p>${escapeAdminText(comment.content)}</p>
+          <small>Member: ${escapeAdminText(comment.user_id)}</small>
+          <br>
+          <button data-delete-comment="${comment.id}">Delete Comment</button>
+        </div>
+      `).join("")
+      : "No comments found.";
+  }
+}
+
+document.addEventListener("click", async event => {
+  const postButton = event.target.closest("[data-delete-post]");
+  const commentButton = event.target.closest("[data-delete-comment]");
+
+  if (postButton) {
+    if (!confirm("Are you sure you want to delete this post?")) return;
+
+    const { error } = await window.supabaseClient
+      .from("community_posts")
+      .delete()
+      .eq("id", postButton.dataset.deletePost);
+
+    if (error) alert(error.message);
+    else await loadModeration();
+  }
+
+  if (commentButton) {
+    if (!confirm("Are you sure you want to delete this comment?")) return;
+
+    const { error } = await window.supabaseClient
+      .from("post_comments")
+      .delete()
+      .eq("id", commentButton.dataset.deleteComment);
+
+    if (error) alert(error.message);
+    else await loadModeration();
+  }
+});
 checkAdmin();
 </script>
 
