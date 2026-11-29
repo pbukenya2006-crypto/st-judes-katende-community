@@ -11,14 +11,27 @@
     <div class="logo">SJ</div>
     <h1>ST JUDE'S KATENDE COMMUNITY</h1>
     <p>Connecting students. Preserving memories. Building friendships.</p>
-<a class="join-btn" href="register.html">JOIN OUR COMMUNITY</a>
+<div id="guestButtons">
+  <a class="join-btn" href="register.html">JOIN OUR COMMUNITY</a>
+  <a class="join-btn" href="login.html">LOGIN</a>
+</div>
+
+<div id="memberButtons" style="display:none;">
+  <a class="join-btn" href="profile.html">MY PROFILE</a>
+  <button id="logoutBtn" class="join-btn">LOG OUT</button>
+</div>
   </header>
 
   <nav>
     <a href="#home">Home</a>
     <a href="#about">About</a>
     <a href="#memories">Memories</a>
-<a href="register.html">Join Us</a>
+<span id="guestNav">
+  <a href="register.html">Join Us</a>
+</span>
+<span id="memberNav" style="display:none;">
+  <a href="profile.html">My Profile</a>
+</span>
 </nav>
 
   <main id="home">
@@ -62,7 +75,8 @@
 </section>
     <section id="join">
       <h2>Become a Member</h2>
-<a class="join-btn" href="register.html">REGISTER NOW</a>
+<a id="bottomJoin" class="join-btn" href="register.html">REGISTER NOW</a>
+<a id="bottomProfile" class="join-btn" href="profile.html" style="display:none;">MY PROFILE</a>
       <p>Join the St Jude's Katende family and stay connected.</p>
     </section>
   </main>
@@ -71,6 +85,8 @@
     <p>ST JUDE'S KATENDE COMMUNITY</p>
     <p>Connecting students. Preserving memories. Building friendships.</p>
   </footer>
-  <script src="js/app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+ <script src="js/app.js"></script>
 </body>
 </html>
