@@ -211,3 +211,19 @@ footer p:first-child {
     padding: 18px 15px;
   }
 }
+/* LARGER COMMUNITY FEATURE CARDS */
+
+.features .feature {
+  min-height: 115px;
+  padding: 28px 22px;
+  font-size: 17px;
+  box-shadow: 0 4px 12px rgba(7, 27, 64, 0.08);
+}
+
+@media (max-width: 600px) {
+  .features .feature {
+    min-height: 100px;
+    padding: 25px 20px;
+    font-size: 16px;
+  }
+}
