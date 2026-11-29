@@ -65,11 +65,11 @@
       <p>You have access to community administration.</p>
     </div>
 
-    <div class="panel">
-      <h3>👥 Member Management</h3>
-      <p>Member management tools will appear here.</p>
-    </div>
-
+<div class="panel">
+  <h3>👥 Member Management</h3>
+  <p>Registered Community Members</p>
+  <div id="adminMembers">Loading members...</div>
+</div>
 <div class="panel">
   <h3>🛡️ Content Moderation</h3>
 
@@ -127,6 +127,7 @@ async function checkAdmin() {
   status.style.display = "none";
   dashboard.style.display = "block";
   loadModeration();
+  loadMembers();
 }
 function escapeAdminText(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -212,6 +213,32 @@ document.addEventListener("click", async event => {
     else await loadModeration();
   }
 });
+async function loadMembers() {
+  const box = document.getElementById("adminMembers");
+
+  const { data: members, error } = await window.supabaseClient
+    .from("profiles")
+    .select("id,full_name,member_type,created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    box.textContent = "Could not load members: " + error.message;
+    return;
+  }
+
+  if (!members.length) {
+    box.textContent = "No registered members found.";
+    return;
+  }
+
+  box.innerHTML = members.map(member => `
+    <div class="panel">
+      <strong>${escapeAdminText(member.full_name || "Unnamed member")}</strong>
+      <p>Member type: ${escapeAdminText(member.member_type || "Member")}</p>
+      <small>ID: ${escapeAdminText(member.id)}</small>
+    </div>
+  `).join("");
+}
 checkAdmin();
 </script>
 
