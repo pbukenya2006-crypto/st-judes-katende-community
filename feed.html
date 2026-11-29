@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community Feed | ST JUDE'S KATENDE</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/supabase-config.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f3f6;color:#222;font-family:Arial,sans-serif}
+header{background:#123d70;color:white;padding:18px;text-align:center}
+header h2{margin:0 0 6px}
+nav{background:#09294e;padding:12px;text-align:center}
+nav a{color:white;text-decoration:none;margin:0 10px}
+main{max-width:650px;margin:20px auto;padding:0 12px}
+.card{background:white;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px #0001}
+textarea{width:100%;min-height:90px;padding:12px;border:1px solid #ccc;border-radius:8px;font:inherit;resize:vertical}
+input[type=file]{width:100%;margin:12px 0}
+button{border:0;border-radius:7px;padding:10px 14px;background:#123d70;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.post-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#ddd}
+.post-name{font-weight:bold}
+.post-date{font-size:12px;color:#777;margin-top:4px}
+.post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.post-image{width:100%;max-height:450px;object-fit:contain;border-radius:9px;margin-top:12px;background:#eee}
+.actions{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.actions button{background:#e8eef6;color:#123d70}
+.actions .delete{background:#ffe8e8;color:#a00000}
+.comment{border-top:1px solid #eee;padding:9px 0;font-size:14px}
+.comment small{color:#777}
+.comment-form{display:flex;gap:7px;margin-top:10px}
+.comment-form input{min-width:0;flex:1;padding:10px;border:1px solid #ccc;border-radius:7px}
+#status{margin:10px 0;color:#123d70}
+.muted{color:#777;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h2>ST JUDE'S KATENDE COMMUNITY</h2>
+<div>Community Posts</div>
+</header>
+<nav>
+<a href="index.html">Home</a>
+<a href="profile.html">My Profile</a>
+<a href="members.html">Members</a>
+</nav>
+
+<main>
+<div id="status">Loading community feed...</div>
+<div id="loginNotice" class="card" hidden>
+Please <a href="login.html">log in</a> to publish posts and interact with members.
+</div>
+
+<section class="card" id="composer" hidden>
+<h3>Share with the community</h3>
+<textarea id="postContent" placeholder="What's happening in our community?"></textarea>
+<input type="file" id="postImage" accept="image/*">
+<button id="publishBtn">Publish Post</button>
+</section>
+
+<section id="posts"></section>
+</main>
+
+<script>
+const db = window.supabaseClient;
+let currentUser = null;
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function setStatus(message) {
+  document.getElementById("status").textContent = message;
+}
+
+function dateText(value) {
+  return new Date(value).toLocaleString();
+}
+
+async function startFeed() {
+  if (!db) {
+    setStatus("Supabase connection was not found. Check js/supabase-config.js.");
+    return;
+  }
+
+  const {data:{session}, error} = await db.auth.getSession();
+  if (error) {
+    setStatus(error.message);
+    return;
+  }
+
+  currentUser = session?.user || null;
+  document.getElementById("composer").hidden = !currentUser;
+  document.getElementById("loginNotice").hidden = !!currentUser;
+  await loadPosts();
+}
+
+async function loadPosts() {
+  setStatus("Loading posts...");
+  const {data:posts, error} = await db
+    .from("community_posts")
+    .select("id,user_id,content,image_url,created_at")
+    .order("created_at", {ascending:false});
+
+  if (error) {
+    setStatus("Could not load posts: " + error.message);
+    return;
+  }
+
+  const container = document.getElementById("posts");
+  container.innerHTML = "";
+
+  if (!posts.length) {
+    setStatus("No posts yet. Be the first to share something!");
+    return;
+  }
+
+  const userIds = [...new Set(posts.map(p => p.user_id))];
+  const postIds = posts.map(p => p.id);
+
+  const [profileResult, likeResult, commentResult] = await Promise.all([
+    db.from("profiles").select("id,full_name,avatar_url").in("id", userIds),
+    db.from("post_likes").select("post_id,user_id").in("post_id", postIds),
+    db.from("post_comments").select("id,post_id,user_id,content,created_at").in("post_id", postIds).order("created_at")
+  ]);
+
+  if (profileResult.error || likeResult.error || commentResult.error) {
+    setStatus("Could not load all feed details. Check Supabase table permissions.");
+    return;
+  }
+
+  const profiles = profileResult.data || [];
+  const likes = likeResult.data || [];
+  const comments = commentResult.data || [];
+
+  for (const post of posts) {
+    const author = profiles.find(p => p.id === post.user_id);
+    const name = author?.full_name || "Community Member";
+    const avatar = author?.avatar_url || "";
+    const postLikes = likes.filter(l => l.post_id === post.id);
+    const liked = postLikes.some(l => l.user_id === currentUser?.id);
+    const postComments = comments.filter(c => c.post_id === post.id);
+
+    const article = document.createElement("article");
+    article.className = "card";
+
+    article.innerHTML = `
+      <div class="post-head">
+        ${avatar ? `<img class="avatar" src="${escapeHTML(avatar)}" alt="">` : `<div class="avatar"></div>`}
+        <div>
+          <div class="post-name">${escapeHTML(name)}</div>
+          <div class="post-date">${escapeHTML(dateText(post.created_at))}</div>
+        </div>
+      </div>
+      ${post.content ? `<div class="post-content">${escapeHTML(post.content)}</div>` : ""}
+      ${post.image_url ? `<img class="post-image" src="${escapeHTML(post.image_url)}" alt="Community post photo">` : ""}
+      <div class="actions">
+        ${currentUser ? `<button class="like-btn">${liked ? "Unlike" : "Like"} (${postLikes.length})</button>` : `<span class="muted">Likes: ${postLikes.length}</span>`}
+        ${currentUser?.id === post.user_id ? `<button class="delete">Delete Post</button>` : ""}
+      </div>
+      <div class="comments">
+        ${postComments.map(c => {
+          const commenter = profiles.find(p => p.id === c.user_id);
+          return `<div class="comment"><b>${escapeHTML(commenter?.full_name || "Member")}</b>: ${escapeHTML(c.content)}<br><small>${escapeHTML(dateText(c.created_at))}</small></div>`;
+        }).join("")}
+      </div>
+      ${currentUser ? `<form class="comment-form"><input type="text" placeholder="Write a comment..." maxlength="1000" required><button>Send</button></form>` : ""}
+    `;
+
+    const likeButton = article.querySelector(".like-btn");
+    if (likeButton) {
+      likeButton.addEventListener("click", async () => {
+        likeButton.disabled = true;
+        let result;
+        if (liked) {
+          result = await db.from("post_likes").delete()
+            .eq("post_id", post.id).eq("user_id", currentUser.id);
+        } else {
+          result = await db.from("post_likes").insert({
+            post_id:post.id, user_id:currentUser.id
+          });
+        }
+        if (result.error) alert("Like failed: " + result.error.message);
+        await loadPosts();
+      });
+    }
+
+    const deleteButton = article.querySelector(".delete");
+    if (deleteButton) {
+      deleteButton.addEventListener("click", async () => {
+        if (!confirm("Delete this post?")) return;
+        deleteButton.disabled = true;
+        const result = await db.from("community_posts")
+          .delete().eq("id", post.id).eq("user_id", currentUser.id);
+        if (result.error) {
+          alert("Delete failed: " + result.error.message);
+          deleteButton.disabled = false;
+        } else {
+          await loadPosts();
+        }
+      });
+    }
+
+    const commentForm = article.querySelector(".comment-form");
+    if (commentForm) {
+      commentForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const field = commentForm.querySelector("input");
+        const content = field.value.trim();
+        if (!content) return;
+        const button = commentForm.querySelector("button");
+        button.disabled = true;
+        const result = await db.from("post_comments").insert({
+          post_id:post.id, user_id:currentUser.id, content
+        });
+        if (result.error) alert("Comment failed: " + result.error.message);
+        await loadPosts();
+      });
+    }
+
+    container.appendChild(article);
+  }
+
+  setStatus(posts.length + " community post(s)");
+}
+
+document.getElementById("publishBtn").addEventListener("click", async () => {
+  const button = document.getElementById("publishBtn");
+  const content = document.getElementById("postContent").value.trim();
+  const file = document.getElementById("postImage").files[0];
+
+  if (!content && !file) {
+    alert("Write something or choose a photo first.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Publishing...";
+
+  try {
+    let imageUrl = null;
+
+    if (file) {
+      if (!file.type.startsWith("image/")) throw new Error("Please choose an image.");
+      if (file.size > 5 * 1024 * 1024) throw new Error("Photo must be 5 MB or smaller.");
+
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${currentUser.id}/${Date.now()}-${safeName}`;
+
+      const upload = await db.storage.from("community-post-photos")
+        .upload(path, file, {contentType:file.type});
+
+      if (upload.error) throw upload.error;
+
+      imageUrl = db.storage.from("community-post-photos").getPublicUrl(path).data.publicUrl;
+    }
+
+    const result = await db.from("community_posts").insert({
+      user_id:currentUser.id,
+      content,
+      image_url:imageUrl
+    });
+
+    if (result.error) throw result.error;
+
+    document.getElementById("postContent").value = "";
+    document.getElementById("postImage").value = "";
+    await loadPosts();
+  } catch (err) {
+    alert("Could not publish: " + err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Publish Post";
+  }
+});
+
+startFeed();
+</script>
+</body>
+</html>
