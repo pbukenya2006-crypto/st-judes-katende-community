@@ -502,7 +502,7 @@ form.addEventListener("submit", async event => {
 
   const {error} = await db.from("messages").insert({
     user_id: currentUser.id,
-    content: content,
+    content: content || (photoFile ? "📷 Photo" : ""),
     reply_to_id: replyToMessage,
     image_url: imageUrl
   });
