@@ -1,0 +1,318 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Our School Memories | ST JUDE'S KATENDE</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.memory-header {
+  text-align:center;
+  background:#071b40;
+  color:white;
+  padding:35px 15px;
+  border-radius:14px;
+}
+.memory-header p { color:#dbe5f5; }
+.memory-controls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:9px;
+  justify-content:center;
+  margin:20px 0;
+}
+.memory-controls button, .memory-form button {
+  background:#071b40;
+  color:white;
+  border:0;
+  border-radius:22px;
+  padding:11px 17px;
+  cursor:pointer;
+}
+.memory-controls button.active { background:#d8b44c; color:#071b40; }
+.memory-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:16px;
+}
+.memory-item {
+  background:white;
+  border-radius:12px;
+  overflow:hidden;
+  box-shadow:0 3px 12px #0001;
+}
+.memory-item img {
+  width:100%;
+  height:210px;
+  object-fit:cover;
+  cursor:pointer;
+}
+.memory-caption { padding:12px; }
+.memory-caption small { color:#687080; }
+.memory-form {
+  display:grid;
+  gap:12px;
+  max-width:550px;
+  margin:auto;
+}
+.memory-form input, .memory-form select, .memory-form textarea {
+  width:100%;
+  padding:12px;
+  border:1px solid #ccd2dc;
+  border-radius:8px;
+  font:inherit;
+}
+.memory-form textarea { min-height:90px; }
+#photoViewer {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  background:#000e;
+  align-items:center;
+  justify-content:center;
+  padding:15px;
+}
+#photoViewer img { max-width:100%; max-height:80vh; object-fit:contain; }
+#photoViewer button {
+  position:absolute;
+  top:15px;
+  right:20px;
+  font-size:30px;
+  background:none;
+  border:0;
+  color:white;
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>OUR SCHOOL MEMORIES</h1>
+  <p>ST JUDE'S KATENDE COMMUNITY</p>
+  <a class="join-btn" href="index.html">HOME</a>
+</header>
+
+<main>
+<section class="memory-header">
+  <h2>Every friendship has a story ❤️</h2>
+  <p>Every school memory deserves to be remembered.</p>
+  <p>Share the moments that made St Jude's special.</p>
+</section>
+
+<section>
+  <h2>Explore Our Memories</h2>
+  <div class="memory-controls" id="categoryButtons">
+    <button class="active" data-category="All">All Photos</button>
+    <button data-category="School Life">School Life</button>
+    <button data-category="Classroom">Classroom</button>
+    <button data-category="Sports & Events">Sports & Events</button>
+    <button data-category="Graduation">Graduation</button>
+    <button data-category="Old Students">Old Students</button>
+  </div>
+  <p id="galleryStatus">Loading school memories...</p>
+  <div class="memory-grid" id="memoryGrid"></div>
+</section>
+
+<section>
+  <h2>Share Your School Memories 📸</h2>
+  <p>Submit a photo for review. It will appear in the public gallery after administrator approval.</p>
+
+  <form class="memory-form" id="memoryForm">
+    <label for="memoryCategory">Choose photo category</label>
+    <select id="memoryCategory" required>
+      <option value="">Select category</option>
+      <option>School Life</option>
+      <option>Classroom</option>
+      <option>Sports & Events</option>
+      <option>Graduation</option>
+      <option>Old Students</option>
+    </select>
+
+    <label for="memoryCaption">Photo caption</label>
+    <textarea id="memoryCaption" maxlength="300" placeholder="Describe this memory..."></textarea>
+
+    <label for="memoryFile">Choose a photo (maximum 5 MB)</label>
+    <input type="file" id="memoryFile" accept="image/*" required>
+
+    <button type="submit" id="submitMemory">SUBMIT PHOTO</button>
+    <p id="submitStatus"></p>
+  </form>
+</section>
+</main>
+
+<div id="photoViewer">
+  <button id="closeViewer" aria-label="Close photo">×</button>
+  <img id="viewerImage" alt="Enlarged school memory">
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+const db = window.supabaseClient;
+const grid = document.getElementById("memoryGrid");
+const galleryStatus = document.getElementById("galleryStatus");
+let selectedCategory = "All";
+
+function safeText(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#039;"
+  })[char]);
+}
+
+async function loadMemories() {
+  if (!db) {
+    galleryStatus.textContent = "Unable to connect to the gallery.";
+    return;
+  }
+
+  galleryStatus.textContent = "Loading school memories...";
+
+  let query = db.from("memory_photos")
+    .select("id,category,caption,image_url,created_at")
+    .eq("status", "approved")
+    .order("created_at", {ascending:false});
+
+  if (selectedCategory !== "All") {
+    query = query.eq("category", selectedCategory);
+  }
+
+  const {data, error} = await query;
+
+  if (error) {
+    galleryStatus.textContent = "Could not load photos: " + error.message;
+    return;
+  }
+
+  grid.innerHTML = "";
+
+  if (!data.length) {
+    galleryStatus.textContent = "No approved photos in this category yet. Be the first to share a memory!";
+    return;
+  }
+
+  galleryStatus.textContent = data.length + " school memories";
+
+  data.forEach(photo => {
+    const card = document.createElement("div");
+    card.className = "memory-item";
+
+    const img = document.createElement("img");
+    img.src = photo.image_url;
+    img.alt = "School memory";
+    img.loading = "lazy";
+    img.addEventListener("click", () => {
+      document.getElementById("viewerImage").src = photo.image_url;
+      document.getElementById("photoViewer").style.display = "flex";
+    });
+
+    const caption = document.createElement("div");
+    caption.className = "memory-caption";
+
+    const heading = document.createElement("strong");
+    heading.textContent = photo.category;
+
+    const description = document.createElement("p");
+    description.textContent = photo.caption || "A special school memory";
+
+    const date = document.createElement("small");
+    date.textContent = new Date(photo.created_at).toLocaleDateString();
+
+    caption.append(heading, description, date);
+    card.append(img, caption);
+    grid.appendChild(card);
+  });
+}
+
+document.getElementById("categoryButtons").addEventListener("click", event => {
+  const button = event.target.closest("button[data-category]");
+  if (!button) return;
+
+  selectedCategory = button.dataset.category;
+  document.querySelectorAll("#categoryButtons button")
+    .forEach(item => item.classList.toggle("active", item === button));
+
+  loadMemories();
+});
+
+document.getElementById("closeViewer").addEventListener("click", () => {
+  document.getElementById("photoViewer").style.display = "none";
+  document.getElementById("viewerImage").src = "";
+});
+
+document.getElementById("photoViewer").addEventListener("click", event => {
+  if (event.target.id === "photoViewer") {
+    document.getElementById("photoViewer").style.display = "none";
+    document.getElementById("viewerImage").src = "";
+  }
+});
+
+document.getElementById("memoryForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const status = document.getElementById("submitStatus");
+  const button = document.getElementById("submitMemory");
+  const file = document.getElementById("memoryFile").files[0];
+  const category = document.getElementById("memoryCategory").value;
+  const caption = document.getElementById("memoryCaption").value.trim();
+
+  if (!file || !file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+    status.textContent = "Please choose an image smaller than 5 MB.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Checking your account...";
+
+  const {data: sessionData, error: sessionError} = await db.auth.getSession();
+
+  if (sessionError || !sessionData.session) {
+    status.textContent = "Please log in before submitting a photo.";
+    button.disabled = false;
+    return;
+  }
+
+  const user = sessionData.session.user;
+  const path = user.id + "/memory-" + Date.now() + "-" +
+    file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+  status.textContent = "Uploading photo...";
+
+  const {error: uploadError} = await db.storage
+    .from("community-photos")
+    .upload(path, file, {cacheControl:"3600", upsert:false});
+
+  if (uploadError) {
+    status.textContent = "Upload failed: " + uploadError.message;
+    button.disabled = false;
+    return;
+  }
+
+  const imageUrl = db.storage.from("community-photos")
+    .getPublicUrl(path).data.publicUrl;
+
+  const {error: insertError} = await db.from("memory_photos").insert({
+    user_id:user.id,
+    category,
+    caption,
+    image_url:imageUrl,
+    status:"pending"
+  });
+
+  if (insertError) {
+    status.textContent = "Photo uploaded, but submission failed: " + insertError.message;
+    button.disabled = false;
+    return;
+  }
+
+  event.target.reset();
+  status.textContent = "Photo submitted! It will appear after administrator approval.";
+  button.disabled = false;
+});
+
+loadMemories();
+</script>
+</body>
+</html>

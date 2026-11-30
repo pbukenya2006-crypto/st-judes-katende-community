@@ -80,6 +80,12 @@
   <div id="adminComments">Loading comments...</div>
 </div>
     <div class="panel">
+      <h3>📸 School Memories Approval</h3>
+      <p>Review photos submitted by community members.</p>
+      <div id="adminMemories">Loading submitted photos...</div>
+    </div>
+
+    <div class="panel">
       <h3>📢 Announcements</h3>
       <a href="announcements.html">Open announcements</a>
     </div>
@@ -128,6 +134,7 @@ async function checkAdmin() {
   dashboard.style.display = "block";
   loadModeration();
   loadMembers();
+  loadMemories();
 }
 function escapeAdminText(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -212,7 +219,95 @@ document.addEventListener("click", async event => {
     if (error) alert(error.message);
     else await loadModeration();
   }
+
+  const approveMemory = event.target.closest("[data-approve-memory]");
+  const deleteMemory = event.target.closest("[data-delete-memory]");
+
+  if (approveMemory) {
+    approveMemory.disabled = true;
+
+    const { error } = await window.supabaseClient
+      .from("memory_photos")
+      .update({ status: "approved" })
+      .eq("id", approveMemory.dataset.approveMemory);
+
+    if (error) {
+      alert("Approval failed: " + error.message);
+      approveMemory.disabled = false;
+    } else {
+      alert("Photo approved and added to the gallery.");
+      await loadMemories();
+    }
+  }
+
+  if (deleteMemory) {
+    if (!confirm("Permanently delete this submitted photo?")) return;
+
+    const { error } = await window.supabaseClient
+      .from("memory_photos")
+      .delete()
+      .eq("id", deleteMemory.dataset.deleteMemory);
+
+    if (error) {
+      alert("Delete failed: " + error.message);
+    } else {
+      await loadMemories();
+    }
+  }
 });
+
+async function loadMemories() {
+  const box = document.getElementById("adminMemories");
+  box.textContent = "Loading submitted photos...";
+
+  const {data: photos, error} = await window.supabaseClient
+    .from("memory_photos")
+    .select("id,user_id,category,caption,image_url,created_at")
+    .eq("status", "pending")
+    .order("created_at", {ascending:false});
+
+  if (error) {
+    box.textContent = "Could not load photos: " + error.message;
+    return;
+  }
+
+  box.innerHTML = "";
+
+  if (!photos.length) {
+    box.textContent = "No photos waiting for approval.";
+    return;
+  }
+
+  photos.forEach(photo => {
+    const card = document.createElement("div");
+    card.className = "panel";
+
+    const img = document.createElement("img");
+    img.src = photo.image_url;
+    img.alt = "Submitted school memory";
+    img.style.cssText = "width:100%;max-width:350px;max-height:300px;object-fit:contain;border-radius:10px;display:block;margin:10px 0;";
+
+    const details = document.createElement("p");
+    details.textContent = photo.category + " — " + (photo.caption || "No caption");
+
+    const member = document.createElement("small");
+    member.textContent = "Submitted by: " + photo.user_id;
+
+    const approve = document.createElement("button");
+    approve.type = "button";
+    approve.textContent = "Approve Photo";
+    approve.dataset.approveMemory = photo.id;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete Photo";
+    remove.dataset.deleteMemory = photo.id;
+
+    card.append(img, details, member, document.createElement("br"), approve, remove);
+    box.appendChild(card);
+  });
+}
+
 async function loadMembers() {
   const box = document.getElementById("adminMembers");
 
