@@ -5,19 +5,200 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Community Chat | St Jude's Katende</title>
 <style>
-body{margin:0;background:#f1f3f6;font-family:Arial,sans-serif;color:#222}
-header{background:#142b4a;color:white;text-align:center;padding:20px}
-main{max-width:750px;margin:20px auto;padding:15px}
-nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
-nav a{background:#142b4a;color:white;padding:10px;border-radius:6px;text-decoration:none}
-#messages{background:white;padding:15px;border-radius:10px;min-height:300px;max-height:55vh;overflow-y:auto}
-.message{padding:12px;border-bottom:1px solid #eee;overflow-wrap:anywhere}
-.message strong{color:#142b4a}
-.time{color:#777;font-size:12px;margin-top:5px}
-form{display:flex;gap:8px;margin-top:12px}
-textarea{flex:1;min-width:0;padding:12px;border:1px solid #ccc;border-radius:7px;resize:vertical}
-button{background:#142b4a;color:white;border:0;padding:12px 18px;border-radius:7px}
-#status{margin:12px 0}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f0f2f5;
+  font-family: Arial, sans-serif;
+  color: #1c1e21;
+}
+
+header {
+  background: #1877f2;
+  color: white;
+  text-align: center;
+  padding: 18px 12px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
+}
+
+header h1 {
+  font-size: 22px;
+  margin: 5px 0;
+}
+
+header p {
+  margin: 5px 0;
+  font-size: 14px;
+}
+
+main {
+  max-width: 800px;
+  margin: 18px auto;
+  padding: 12px;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+nav a {
+  background: white;
+  color: #1877f2;
+  padding: 11px 15px;
+  border-radius: 9px;
+  text-decoration: none;
+  font-weight: bold;
+  box-shadow: 0 1px 3px rgba(0,0,0,.1);
+}
+
+nav a:hover {
+  background: #e7f3ff;
+}
+
+h2 {
+  font-size: 20px;
+  margin: 15px 0;
+}
+
+#status {
+  background: white;
+  padding: 12px;
+  border-radius: 9px;
+  color: #65676b;
+  font-size: 14px;
+}
+
+#messages {
+  background: #f0f2f5;
+  padding: 12px;
+  border-radius: 12px;
+  min-height: 300px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.message {
+  background: white;
+  padding: 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid #e4e6eb;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06);
+}
+
+.message strong {
+  color: #1877f2;
+  font-size: 15px;
+}
+
+.message p {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 9px 0;
+}
+
+.time {
+  color: #65676b;
+  font-size: 12px;
+  margin-top: 7px;
+}
+
+#chatForm {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+  align-items: stretch;
+}
+
+textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 13px;
+  border: 1px solid #ccd0d5;
+  border-radius: 25px;
+  resize: vertical;
+  font-family: Arial, sans-serif;
+  font-size: 15px;
+  background: white;
+}
+
+button {
+  background: #1877f2;
+  color: white;
+  border: 0;
+  padding: 12px 18px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #166fe5;
+}
+
+button:disabled {
+  opacity: .6;
+}
+
+#refresh {
+  margin-top: 12px;
+}
+
+#logout {
+  margin-top: 12px;
+  background: #65676b;
+}
+
+#logout:hover {
+  background: #4b4f56;
+}
+
+@media (max-width: 600px) {
+  main {
+    margin: 8px auto;
+    padding: 10px;
+  }
+
+  header h1 {
+    font-size: 19px;
+  }
+
+  nav {
+    justify-content: space-between;
+  }
+
+  nav a {
+    padding: 10px;
+    font-size: 13px;
+  }
+
+  #messages {
+    max-height: 55vh;
+  }
+
+  #chatForm {
+    gap: 6px;
+  }
+
+  textarea {
+    font-size: 14px;
+  }
+
+  button {
+    padding: 11px 14px;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -51,38 +232,129 @@ const form = document.getElementById("chatForm");
 const input = document.getElementById("messageInput");
 let currentUser = null;
 
+
+let replyToMessage = null;
+
+const replyBar = document.createElement("div");
+replyBar.style.cssText = "display:none;padding:10px;margin:10px 0;background:#e7f3ff;border-radius:10px;color:#1877f2;";
+const replyLabel = document.createElement("span");
+const cancelReply = document.createElement("button");
+cancelReply.type = "button";
+cancelReply.textContent = "Cancel";
+cancelReply.style.marginLeft = "12px";
+replyBar.append(replyLabel, cancelReply);
+form.parentNode.insertBefore(replyBar, form);
+
+function clearReply() {
+  replyToMessage = null;
+  replyBar.style.display = "none";
+  replyLabel.textContent = "";
+}
+
+cancelReply.addEventListener("click", clearReply);
+
+async function reactToMessage(messageId, reaction) {
+  if (!currentUser) return;
+
+  const {data: existing, error: findError} = await db
+    .from("message_reactions")
+    .select("id,reaction")
+    .eq("message_id", messageId)
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (findError) {
+    statusBox.textContent = "Could not check reaction: " + findError.message;
+    return;
+  }
+
+  if (existing) {
+    const {error: deleteError} = await db
+      .from("message_reactions")
+      .delete()
+      .eq("id", existing.id);
+
+    if (deleteError) {
+      statusBox.textContent = "Could not remove reaction: " + deleteError.message;
+      return;
+    }
+
+    if (existing.reaction === reaction) {
+      await loadMessages();
+      return;
+    }
+  }
+
+  const {error} = await db.from("message_reactions").insert({
+    message_id: messageId,
+    user_id: currentUser.id,
+    reaction: reaction
+  });
+
+  if (error) {
+    statusBox.textContent = "Reaction failed: " + error.message;
+    return;
+  }
+
+  await loadMessages();
+}
+
 async function loadMessages() {
   const {data: rows, error} = await db
     .from("messages")
-    .select("id,user_id,content,created_at")
+    .select("id,user_id,content,created_at,reply_to_id")
     .order("created_at", {ascending:false})
     .limit(100);
 
-  if(error) {
+  if (error) {
     statusBox.textContent = "Could not load messages: " + error.message;
     return;
   }
 
   const ids = [...new Set((rows || []).map(m => m.user_id))];
-  let names = {};
+  const names = {};
 
-  if(ids.length) {
+  if (ids.length) {
     const {data: profiles, error: profileError} = await db
       .from("profiles")
       .select("id,full_name")
       .in("id", ids);
 
-    if(!profileError) {
+    if (!profileError) {
       (profiles || []).forEach(p => names[p.id] = p.full_name);
     }
   }
 
+  const messageIds = (rows || []).map(m => m.id);
+  let reactions = [];
+
+  if (messageIds.length) {
+    const {data, error: reactionError} = await db
+      .from("message_reactions")
+      .select("message_id,user_id,reaction")
+      .in("message_id", messageIds);
+
+    if (!reactionError) reactions = data || [];
+  }
+
+  const reactionTypes = [
+    ["like", "👍"],
+    ["love", "❤️"],
+    ["haha", "😂"],
+    ["wow", "😮"],
+    ["sad", "😢"],
+    ["angry", "😡"]
+  ];
+
   messagesBox.replaceChildren();
 
-  if(!rows || !rows.length) {
+  if (!rows || !rows.length) {
     messagesBox.textContent = "No messages yet. Start the conversation!";
     return;
   }
+
+  const rowMap = {};
+  rows.forEach(m => rowMap[m.id] = m);
 
   rows.reverse().forEach(m => {
     const card = document.createElement("div");
@@ -98,7 +370,58 @@ async function loadMessages() {
     time.className = "time";
     time.textContent = new Date(m.created_at).toLocaleString();
 
-    card.append(author, content, time);
+    card.append(author);
+
+    if (m.reply_to_id) {
+      const parent = rowMap[m.reply_to_id];
+      const replyNote = document.createElement("div");
+      replyNote.textContent = parent
+        ? "↪ Replying to: " + parent.content.slice(0, 70)
+        : "↪ Reply to an earlier message";
+      replyNote.style.cssText = "font-size:12px;color:#1877f2;margin:6px 0;";
+      card.append(replyNote);
+    }
+
+    card.append(content, time);
+
+    const actionRow = document.createElement("div");
+    actionRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;";
+
+    reactionTypes.forEach(([type, emoji]) => {
+      const matching = reactions.filter(r =>
+        r.message_id === m.id && r.reaction === type
+      );
+      const mine = matching.some(r => r.user_id === currentUser.id);
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = emoji + (matching.length ? " " + matching.length : "");
+      button.title = type;
+      button.style.cssText = "padding:6px 9px;border-radius:18px;font-size:13px;";
+      if (mine) {
+        button.style.background = "#dbeafe";
+        button.style.border = "2px solid #1877f2";
+      }
+
+      button.addEventListener("click", () => reactToMessage(m.id, type));
+      actionRow.appendChild(button);
+    });
+
+    const replyButton = document.createElement("button");
+    replyButton.type = "button";
+    replyButton.textContent = "💬 Reply";
+    replyButton.style.cssText = "padding:6px 10px;border-radius:18px;";
+    replyButton.addEventListener("click", () => {
+      replyToMessage = m.id;
+      replyLabel.textContent = "Replying to " +
+        (names[m.user_id] || "Community Member") + ": " +
+        m.content.slice(0, 60);
+      replyBar.style.display = "block";
+      input.focus();
+    });
+
+    actionRow.appendChild(replyButton);
+    card.appendChild(actionRow);
     messagesBox.appendChild(card);
   });
 
@@ -134,7 +457,8 @@ form.addEventListener("submit", async event => {
 
   const {error} = await db.from("messages").insert({
     user_id: currentUser.id,
-    content: content
+    content: content,
+    reply_to_id: replyToMessage
   });
 
   sendButton.disabled = false;
@@ -143,6 +467,7 @@ form.addEventListener("submit", async event => {
     statusBox.textContent = "Message not sent: " + error.message;
   } else {
     input.value = "";
+    clearReply();
     statusBox.textContent = "Message sent!";
     await loadMessages();
   }
