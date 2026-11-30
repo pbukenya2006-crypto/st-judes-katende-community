@@ -216,7 +216,9 @@ button:disabled {
 <p id="status">Checking your account...</p>
 <div id="messages"></div>
 <form id="chatForm">
-<textarea id="messageInput" maxlength="2000" required placeholder="Write a message..."></textarea>
+<label for="photoInput">📷 Add a photo</label>
+<input type="file" id="photoInput" accept="image/*">
+<textarea id="messageInput" maxlength="2000" placeholder="Write a message..."></textarea>
 <button type="submit">Send</button>
 </form>
 <button id="refresh" style="margin-top:12px">Refresh Messages</button>
@@ -230,6 +232,7 @@ const statusBox = document.getElementById("status");
 const messagesBox = document.getElementById("messages");
 const form = document.getElementById("chatForm");
 const input = document.getElementById("messageInput");
+const photoInput = document.getElementById("photoInput");
 let currentUser = null;
 
 
@@ -302,7 +305,7 @@ async function reactToMessage(messageId, reaction) {
 async function loadMessages() {
   const {data: rows, error} = await db
     .from("messages")
-    .select("id,user_id,content,created_at,reply_to_id")
+    .select("id,user_id,content,created_at,reply_to_id,image_url")
     .order("created_at", {ascending:false})
     .limit(100);
 
@@ -382,7 +385,17 @@ async function loadMessages() {
       card.append(replyNote);
     }
 
-    card.append(content, time);
+    card.append(content);
+
+    if (m.image_url) {
+      const photo = document.createElement("img");
+      photo.src = m.image_url;
+      photo.alt = "Community photo";
+      photo.style.cssText = "display:block;width:100%;max-width:420px;max-height:420px;object-fit:contain;border-radius:12px;margin:10px 0;";
+      card.appendChild(photo);
+    }
+
+    card.append(time);
 
     const actionRow = document.createElement("div");
     actionRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;";
@@ -450,15 +463,48 @@ form.addEventListener("submit", async event => {
   if(!currentUser) return;
 
   const content = input.value.trim();
-  if(!content) return;
+  const photoFile = photoInput.files[0];
+
+  if (!content && !photoFile) return;
 
   const sendButton = form.querySelector("button");
   sendButton.disabled = true;
 
+  let imageUrl = null;
+
+  if (photoFile) {
+    if (!photoFile.type.startsWith("image/") || photoFile.size > 5 * 1024 * 1024) {
+      statusBox.textContent = "Choose an image smaller than 5 MB.";
+      sendButton.disabled = false;
+      return;
+    }
+
+    const filePath = currentUser.id + "/" + Date.now() + "-" +
+      photoFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+    const {error: uploadError} = await db.storage
+      .from("community-photos")
+      .upload(filePath, photoFile, {
+        cacheControl: "3600",
+        upsert: false
+      });
+
+    if (uploadError) {
+      statusBox.textContent = "Photo upload failed: " + uploadError.message;
+      sendButton.disabled = false;
+      return;
+    }
+
+    imageUrl = db.storage
+      .from("community-photos")
+      .getPublicUrl(filePath).data.publicUrl;
+  }
+
   const {error} = await db.from("messages").insert({
     user_id: currentUser.id,
     content: content,
-    reply_to_id: replyToMessage
+    reply_to_id: replyToMessage,
+    image_url: imageUrl
   });
 
   sendButton.disabled = false;
@@ -467,6 +513,7 @@ form.addEventListener("submit", async event => {
     statusBox.textContent = "Message not sent: " + error.message;
   } else {
     input.value = "";
+    photoInput.value = "";
     clearReply();
     statusBox.textContent = "Message sent!";
     await loadMessages();
